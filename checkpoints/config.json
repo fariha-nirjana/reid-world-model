@@ -1,0 +1,88 @@
+{
+  "version": "causal-E-seed0",
+  "H": 128,
+  "ZD": 64,
+  "LC": 16,
+  "STRIDE": 8,
+  "SD_IN": 85,
+  "AD_IN": 6,
+  "CONF_T": 0.3,
+  "TRAIN_FPS": 15,
+  "MIN_FRAMES": 25,
+  "threshold": 0.2533380538225174,
+  "threshold_same_clothes": 0.2533380538225174,
+  "threshold_clothes_change": 0.30672258853912354,
+  "threshold_note": "cosine distance; below threshold = same person. Default is the same-clothes value.",
+  "calibration": {
+    "same_clothes": {
+      "tpr": 0.750620347394541,
+      "tnr": 0.8360592975814365
+    },
+    "clothes_change": {
+      "tpr": 0.6835777126099707,
+      "tnr": 0.7416217017292134
+    }
+  },
+  "pose_model": "yolo11s-pose.pt",
+  "keypoints": "COCO-17, (x, y, conf), x and y relative to the person box",
+  "train": {
+    "R": 1,
+    "KS": [
+      2,
+      4,
+      8,
+      16
+    ],
+    "GAP": 4,
+    "steps": 6000,
+    "batch": 256,
+    "ib_w": 0.0,
+    "sig_w": 0.05,
+    "ema": 0.996,
+    "seed": 0
+  },
+  "ccvid_results_3_seeds": {
+    "E world model": {
+      "cc_mAP": [
+        16.55831803158029,
+        0.8193918006564127
+      ],
+      "cc_R1": [
+        25.09992006394884,
+        1.8113939558152938
+      ],
+      "sc_mAP": [
+        35.088140184064116,
+        0.3131497834444392
+      ],
+      "sc_R1": [
+        83.7037037037037,
+        0.6048122821686857
+      ]
+    },
+    "contrastive": {
+      "cc_mAP": [
+        16.360421295673106,
+        0.39244778753623666
+      ],
+      "cc_R1": [
+        23.101518784972026,
+        0.5023902913659685
+      ],
+      "sc_mAP": [
+        34.956172356435985,
+        0.31551219256840624
+      ],
+      "sc_R1": [
+        85.4320987654321,
+        0.7610387657986376
+      ]
+    }
+  },
+  "ccvid_seed0": {
+    "cc_mAP": 15.425837795049945,
+    "cc_R1": 22.54196642685851,
+    "sc_mAP": 34.91057249627516,
+    "sc_R1": 83.7037037037037
+  }
+}

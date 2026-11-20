@@ -147,7 +147,24 @@ adding anything. That's why we always train both.
 
 ## Results
 
-Scores on the CCVID test set will be added here after the final training run.
+These are scores on the CCVID test set, which has 151 people the model never saw
+during training. Each model was trained 3 times with different random seeds. The
+table shows the average, and the number after ± shows how much it moved between runs.
+
+| Model | Clothes change mAP | Clothes change rank-1 | Same clothes mAP | Same clothes rank-1 |
+|---|---|---|---|---|
+| World model (ours) | 16.6 ± 0.8 | 25.1 ± 1.8 | 35.1 ± 0.3 | 83.7 ± 0.6 |
+| Contrastive (comparison) | 16.4 ± 0.4 | 23.1 ± 0.5 | 35.0 ± 0.3 | 85.4 ± 0.8 |
+
+Honestly, right now the two are about even. Our model is a bit ahead when people
+change clothes and a bit behind on same-clothes rank-1, but the gaps are about the
+same size as the run-to-run wobble, so we can't call either one better yet. What this
+does show is that a model that only learns by predicting movement, without ever
+comparing one person against other people, does as well as one trained directly to
+tell people apart.
+
+The model saved in `checkpoints/` is from the first run (seed 0). On its own it scores
+15.4 / 22.5 / 34.9 / 83.7 in the same order as the table.
 
 We report two scores for two situations:
 
