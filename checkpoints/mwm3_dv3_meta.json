@@ -1,0 +1,21 @@
+{
+ "name": "mwm3_dv3",
+ "created": "2026-12-05",
+ "min_tracks_per_camera": 50,
+ "rule": "multi profile if >= 2 videos each have >= min_tracks_per_camera identified tracks, else single",
+ "single": {
+  "removal": 0.95,
+  "parts": "CLS+head+upper+lower",
+  "input": "crop 128x64 (area) -> bilinear 256x128",
+  "fit": "all 75 CCVID training people, no labels"
+ },
+ "multi": {
+  "removal": 0.5,
+  "parts": "head+upper+lower (no CLS)",
+  "input": "crop 256x128 (area)",
+  "camera_family": "CCR 95% from MEVID training track means",
+  "camera_mean": "each video's own mean",
+  "fit": "all 104 MEVID training people, no labels"
+ },
+ "image_reader": "DINOv3 ViT-L/16 (timm vit_large_patch16_dinov3.lvd1689m), frozen, self-supervised"
+}

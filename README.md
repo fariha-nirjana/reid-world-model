@@ -1,4 +1,4 @@
-# MWM-v3: recognising people after they change clothes
+# Recognizing people after they change clothes
 
 CSE 465 project, North South University.
 
@@ -8,51 +8,49 @@ model who anyone is or what they are wearing.
 
 ## The idea in plain words
 
-A normal network mostly recognises people by their clothes. So we teach ours what clothes look like,
-and then make it ignore exactly that:
+We dress every person in someone else's clothes and background, watch how the description of that person
+changes, and then remove exactly that change from every description. The head, body shape and pose stay the
+same in the edited copy, so whatever changes must come from the clothes and the background. We do the same
+for the camera. What is left is the body and the head, and that is the person's identity code.
 
-1. **Cut out the person** from each video frame.
-2. **Find the body without labels.** The model splits each picture into "person" and "background" on its own.
-3. **Split the body into parts:** head, upper body, lower body, plus one summary of the whole picture.
-4. **Dress people in each other's clothes.** For each training clip we paint another person's top and
-   trousers onto the person and put them in another clip's background. The face, body shape and pose stay
-   exactly the same, so anything that changes inside the network must be "clothes" or "background".
-5. **Remove exactly those changes** from each body part. What's left is used to match people.
+1. **Find the person inside the box and split them into body parts** (head, upper body, lower body), with no labels.
+2. **Remove the clothes and the background** (the directions learned from the fake outfit swaps).
+3. **Remove the camera** (for footage from many cameras).
+4. **Compare identity codes.** A smaller distance means more likely the same person.
 
-The network that "looks" at the pictures is DINO, a publicly available network that was trained without
-labels. We don't change it. Everything after it (steps 2 to 5) is ours.
+**The ready-made image reader (not ours).** Something has to turn a picture into numbers first. For this we use
+DINOv3 (Meta, 2025), a public network that learned from pictures without labels. We never change it. On its
+own it is weak at this task: on MEVID its whole-picture description finds the right person first only 7% of
+the time. Our steps take that to 63%. Our steps also work with other readers (DINO, DINOv2, PASS).
 
-## Results so far
+## Results
 
-"First guess right" = out of all test people, how often the model's top match is the correct person.
+"First guess right" = out of all test people, how often the top match is the correct person.
 
-| Dataset | Before (plain DINO) | MWM-v3 |
+| Dataset | Image reader alone | With our steps |
 |---|---|---|
-| CCVID (people change clothes between videos), first guess right | 54% | **76%** |
-| MEVID (far-away surveillance cameras), first guess right | 9% | **22%** |
+| CCVID (people change clothes between videos) | 58% (with our body parts, no removal) | **86%** |
+| MEVID (surveillance cameras, many people) | 7% | **63%** |
 
-On CCVID, removing more of the clothes signal (chosen using people kept aside, not the test set) gives
-**80%** first guess right.
-
-**Not solved yet:** when someone changes their top *and* their trousers, the model usually fails. On MEVID,
-people are tiny and far away, so all numbers are low. We are working on both.
+**Still hard:** a full change of outfit in a different place, and CCVID matches filmed on another day (about 22%).
 
 ## What's in this repo
 
 ```
-mwm3/                    the model
-  model.py               body outline, body parts, clothes swap, removing the clothes signal
-  inference.py           turns a list of person crops into an "ID vector"
-  core.py                shared pieces (the DINO network, helper functions)
+mwm3/                    the model (the folder name is old; it is the current model)
+  dv3.py                 the current model: image reader + body parts + removal
+  model.py               body outline, body parts, the fake outfit swap
+  linking.py             matching people across videos
+  inference.py           turns the person crops of a track into an identity code
+  core.py                shared pieces
 demo/
-  run_demo.py            videos in, videos with person IDs out (command line)
-  app.py                 the same as a web page
-  pipeline.py            finding and following people, giving them IDs
-  make_test_videos.py    builds test videos from the CCVID dataset
+  app.py                 the web page
+  run_demo.py            the same from the command line
+  pipeline.py            finding and following people in the videos, drawing the names
 checkpoints/
-  mwm3.pt                the fitted model (what to remove for each body part)
+  mwm3_dv3.pt            the learned averages and directions (34 MB)
 earlier/
-  skeleton_world_model/  our first version (first report): recognising people by their skeleton movement
+  skeleton_world_model/  our first version (first report): recognizing people by their skeleton movement
 ```
 
 ## Running it
@@ -61,18 +59,33 @@ You need Python 3.10 or newer.
 
 ```
 pip install -r requirements.txt
-python demo/run_demo.py --videos video1.mp4 video2.mp4
+python demo/app.py
 ```
 
-or open the web page with `python demo/app.py` and click the link it prints.
+Then open the link it prints (http://127.0.0.1:7860). Upload two videos of the same people ("Pair 1"), and
+optionally a second pair under "+ Add another pair", then press **Find the same people**.
 
-The first run downloads the DINO network and a small person detector automatically. Results go into
-`outputs/`: each video with a box and an ID on every person, a table of all people found, and
-`id_gallery.jpg` (one row per ID, so you can check the matches by eye). Faces are blurred in the outputs.
+The first run downloads the image reader (DINOv3, about 1.2 GB) and a small person detector (YOLO)
+automatically. No login is needed. A GPU (NVIDIA, or an Apple M-series Mac) makes it much faster; on a plain
+CPU it works but is slow. 4K videos take a few minutes.
+
+From the command line (videos are paired: 1 with 2, 3 with 4):
+
+```
+python demo/run_demo.py --videos before.mp4 after.mp4
+```
+
+Results go into `outputs/`: each video with a box and a name on every person, and `id_gallery.jpg`
+(one row per name, so you can check the matches by eye).
+
+**How to read the results:** within each pair, two people who are each other's closest match get the same
+name and color. The table shows the **difference** between them, from 0 (look identical) to 1 (look completely
+different). It is not an accuracy or a percentage. The demo always shows the closest person, so if the two videos
+have nobody in common, its pairs are wrong.
 
 Notes:
 - The person detector (YOLO) only finds where people are. It plays no part in deciding who is who.
-- `--threshold` changes how similar two people must be to get the same ID (default 0.54).
+- Faces are blurred in everything the demo shows.
 
 ## Privacy
 

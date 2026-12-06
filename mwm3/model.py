@@ -1,4 +1,4 @@
-"""MWM-v3: counterfactual part nulling. Label-free person identification that is blind to clothes.
+"""Counterfactual part removal (the older DINO version of the model; the current model is in dv3.py). Label-free person identification that is blind to clothes.
 
 Idea in one line: dress every person in someone else's clothes and background (label-free edits), watch which
 feature directions move, and remove exactly those directions, separately for each body part.

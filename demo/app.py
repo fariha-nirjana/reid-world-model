@@ -1,6 +1,9 @@
-"""MWM-v3 web demo: upload clips, watch every person get an ID that survives a change of clothes.
+"""Web demo: upload videos in pairs; the same person gets the same name and colour in both videos of a pair.
 
     .venv/bin/python demo/app.py          # then open http://127.0.0.1:7860 in a browser
+
+Matching = 'best match' (demo/pipeline.py best_match): within each pair, two people who are each other's most similar
+person share a name. No yes/no cutoff. The older naming rules (original, safe) are still in pipeline.run / run_demo.py.
 """
 import os
 import sys
@@ -13,78 +16,86 @@ ROOT = os.path.join(HERE, "..")
 sys.path.insert(0, HERE)
 from pipeline import run  # noqa: E402
 
-CKPT = os.environ.get("MWM3_CKPT", os.path.join(ROOT, "checkpoints", "mwm3.pt"))
-TV = os.path.join(ROOT, "test_videos")
-EXAMPLES = {
-    "Coat taken off": "coat_off",
-    "Jacket put on": "jacket_on",
-    "Hat and bag gone": "hat_and_bag",
-}
-MAX_VIDEOS = 4
+CKPT = os.environ.get("MWM3_CKPT", os.path.join(ROOT, "checkpoints", "mwm3_dv3.pt"))
 
+TITLE = '<h1 class="title">Find the same person in two videos, even after a change of clothes (unsupervised)</h1>'
 INTRO = """
-## MWM-v3: who is who, even after a change of clothes
+Upload two videos of the same people (for example before and after they changed clothes).
 
-Upload one or more video clips (or pick an example below) and press **Identify**. Every person gets a box and an ID.
-The same person keeps the same ID across clips, even in different clothes; a new person gets a new ID.
+**What the model does:** it finds every person in both videos and describes how each one looks, trying to ignore their
+clothes and the background. It was built without ever being told who anyone is. For each person in the first video it
+finds the most similar person in the second video. Two people who are each other's most similar get the **same name and
+colour**.
+"""
 
-**No labels were used to build the identity model**: it was never told who anyone is. It learned what clothes look
-like by dressing people in each other's clothes, and then learned to ignore exactly that.
-Faces are pixelated in the outputs.
+FOOTNOTE = """
+**Difference** = how different the two people look to the model, from **0 (look identical)** to **1 (look completely
+different)**. It is not an accuracy or a percentage.
+
+The model always picks the most similar person, so if the two videos have nobody in common, its pairs are wrong.
+Check the snapshots below.
 """
 
 
-def identify(files, detector, threshold, progress=gr.Progress()):
-    paths = [f if isinstance(f, str) else f.name for f in (files or [])][:MAX_VIDEOS]
-    if not paths:
-        raise gr.Error("Upload at least one video, or click an example.")
-    progress(0.1, desc="finding and following people, then identifying them...")
+def table(rows):
+    """Best-match table, one row per person."""
+    out = ["| | Person | In first video | In second video | Difference |", "|---|---|---|---|---|"]
+    for pair in sorted({r["vid"] // 2 for r in rows}):
+        mine = [r for r in rows if r["vid"] // 2 == pair]
+        for g in sorted({r["global_id"] for r in mine}):
+            rs = [r for r in mine if r["global_id"] == g]
+            first, second = any(r["vid"] % 2 == 0 for r in rs), any(r["vid"] % 2 == 1 for r in rs)
+            if first and second:
+                d = f"**{rs[0]['best']['distance']:.2f}**"
+            else:
+                d = "no match"
+            out.append(f"| Pair {pair + 1} | **Person {g}** | {'yes' if first else '–'} | {'yes' if second else '–'} | {d} |")
+    return "\n".join(out)
+
+
+def identify(p1a, p1b, p2a, p2b, progress=gr.Progress()):
+    path = lambda f: None if f is None else (f if isinstance(f, str) else f.name)
+    pairs = [(path(p1a), path(p1b)), (path(p2a), path(p2b))]
+    if not all(pairs[0]):
+        raise gr.Error("Pair 1 needs two videos.")
+    if any(pairs[1]) and not all(pairs[1]):
+        raise gr.Error("Pair 2 needs two videos (or none).")
+    paths = [p for pr in pairs for p in pr if p]
+    progress(0.1, desc="finding people and comparing them (4K videos take a few minutes)...")
     out = tempfile.mkdtemp(prefix="mwm3_")
-    outs, table = run(paths, CKPT, out, threshold if threshold > 0 else None, detector)
+    outs, tracks = run(paths, CKPT, out, rule="best")
     vids = [p for p in outs if p.endswith(".mp4")]
     gal = next((p for p in outs if p.endswith(".jpg")), None)
-    rows = [r for r in table if r["global_id"] is not None]
-    ids = sorted({r["global_id"] for r in rows})
-    lines = [f"**{len(ids)} different people found** in {len(paths)} clip(s).", "",
-             "| clip | person track | frames | ID given | closest earlier person | distance |",
-             "|---|---|---|---|---|---|"]
-    for r in rows:
-        near = "" if r["closest_earlier_id"] is None else f"ID {r['closest_earlier_id']}"
-        dist = "" if r["distance_to_match"] is None else f"{r['distance_to_match']:.3f}"
-        lines.append(f"| {r['video']} | {r['track']} | {r['frames']} | **ID {r['global_id']}** | {near} | {dist} |")
-    lines += ["", "Distance: 0 = identical, 1 = unrelated. A track takes the ID of the closest earlier person when the "
-              "distance is under the cutoff; otherwise it gets a new ID."]
-    vids += [None] * (MAX_VIDEOS - len(vids))
-    return (*vids[:MAX_VIDEOS], gal, "\n".join(lines))
+    vid_of = {os.path.basename(p): i for i, p in enumerate(paths)}
+    rows = [dict(r, vid=vid_of[r["video"]]) for r in tracks if r["global_id"] is not None]
+    vids += [None] * (4 - len(vids))
+    return (*vids[:4], table(rows) + "\n" + FOOTNOTE, gal, gr.update(visible=len(paths) == 4))
 
 
-def example(name):
-    d = os.path.join(TV, EXAMPLES[name])
-    return [os.path.join(d, "camera_a.mp4"), os.path.join(d, "camera_b.mp4")]
+CSS = """
+.title { font-size: 2.3em !important; font-weight: 700; margin: 0.3em 0 0.2em 0; }
+"""
+THEME = gr.themes.Soft(primary_hue="indigo", secondary_hue="blue", neutral_hue="slate")
 
-
-with gr.Blocks(title="MWM-v3 person identification") as ui:
+with gr.Blocks(title="Same person, different clothes (unsupervised)") as ui:
+    gr.HTML(TITLE)
     gr.Markdown(INTRO)
     with gr.Row():
-        with gr.Column(scale=2):
-            files = gr.File(file_count="multiple", file_types=["video"], label="video clips (up to 4)")
-            with gr.Row():
-                ex = [gr.Button(f"Example: {k}", size="sm") for k in EXAMPLES]
-        with gr.Column(scale=1):
-            det = gr.Radio(["yolo", "motion"], value="yolo",
-                           label="person finder", info="motion = fully label-free, needs a fixed camera")
-            thr = gr.Slider(0, 1, value=0, step=0.01, label="same-person cutoff",
-                            info="0 = model default (0.54, set without labels)")
-            btn = gr.Button("Identify", variant="primary")
-    table = gr.Markdown()
+        p1a = gr.File(file_types=["video"], label="Pair 1: first video")
+        p1b = gr.File(file_types=["video"], label="Pair 1: second video")
+    with gr.Accordion("+ Add another pair", open=False):
+        with gr.Row():
+            p2a = gr.File(file_types=["video"], label="Pair 2: first video")
+            p2b = gr.File(file_types=["video"], label="Pair 2: second video")
+    btn = gr.Button("Find the same people", variant="primary")
+    result = gr.Markdown()
     with gr.Row():
-        v = [gr.Video(label=f"clip {i + 1} with IDs", visible=True, autoplay=True) for i in range(2)]
-    with gr.Row():
-        v += [gr.Video(label=f"clip {i + 3} with IDs") for i in range(2)]
-    gal = gr.Image(label="one row per person: crops from every track that got that ID")
-    for b, name in zip(ex, EXAMPLES):
-        b.click(lambda n=name: example(n), None, files)
-    btn.click(identify, [files, det, thr], [*v, gal, table])
+        v = [gr.Video(label="Pair 1: first video", autoplay=True), gr.Video(label="Pair 1: second video", autoplay=True)]
+    with gr.Column(visible=False) as pair2_out:
+        with gr.Row():
+            v += [gr.Video(label="Pair 2: first video", autoplay=True), gr.Video(label="Pair 2: second video", autoplay=True)]
+    gal = gr.Image(label="Snapshots of each person (one row per name)")
+    btn.click(identify, [p1a, p1b, p2a, p2b], [*v, result, gal, pair2_out])
 
 if __name__ == "__main__":
-    ui.launch(inbrowser=True)
+    ui.launch(inbrowser=True, theme=THEME, css=CSS)

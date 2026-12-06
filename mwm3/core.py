@@ -1,7 +1,7 @@
 """Shared building blocks: the frozen DINO ViT-S/8 network, the label-free person silhouette and the
 clothes/background swap helpers. No identity labels are used anywhere in here.
 
-This file also still holds parts of our earlier trained version (motion network, losses). MWM-v3 only uses
+This file also still holds parts of our earlier trained version (motion network, losses). The model only uses
 ViT, dino_state_dict, the silhouette seeds and the colour-band helpers (see model.py).
 """
 import math
