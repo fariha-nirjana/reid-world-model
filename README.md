@@ -1,6 +1,6 @@
-# Recognizing people after they change clothes
+# KHOJ: recognizing people after they change clothes, without names
 
-CSE 465 project, North South University.
+CSE 465 project, North South University. KHOJ = Knowing Humans Over Jackets.
 
 The goal: you see someone in one video, then again in another video, maybe in different clothes, and the
 system should still know it's the same person. We do this **without any labels**: nobody ever tells the
@@ -27,12 +27,16 @@ the time. Our steps take that to 63%. Our steps also work with other readers (DI
 
 "First guess right" = out of all test people, how often the top match is the correct person.
 
-| Dataset | Image reader alone | With our steps |
-|---|---|---|
-| CCVID (people change clothes between videos) | 58% (with our body parts, no removal) | **86%** |
-| MEVID (surveillance cameras, many people) | 7% | **63%** |
+| Dataset | Image reader alone | KHOJ, version A | KHOJ, version B |
+|---|---|---|---|
+| CCVID (people change clothes between videos) | 57.9% (with our body parts, no removal) | **86.2%** | 84.4% |
+| MEVID (surveillance cameras, many people) | 7.3% | **62.7%** | **63.0%** |
 
-**Still hard:** a full change of outfit in a different place, and CCVID matches filmed on another day (about 22%).
+Version A keeps the image reader as it is. Version B also trains the last 4 of its 24 blocks with our own
+re-dressing task, still without names (see `notebooks/`); when the person wears a completely different outfit on
+MEVID, it finds them first half again as often (9.5% to 14.4%). No names were used to train either version.
+
+**Still hard:** a full change of outfit in a different place.
 
 ## What's in this repo
 
@@ -49,9 +53,23 @@ demo/
   pipeline.py            finding and following people in the videos, drawing the names
 checkpoints/
   mwm3_dv3.pt            the learned averages and directions (34 MB)
+notebooks/
+  version_B_training.ipynb   version B: training the last 4 blocks without names (Colab, T4, with our outputs)
+  names_comparison.ipynb     for comparison only: the same reader trained WITH names (Colab, T4, with our outputs)
+  mevid_data_prep.ipynb      the MEVID copy every MEVID number uses (Kaggle, CPU)
 earlier/
   skeleton_world_model/  our first version (first report): recognizing people by their skeleton movement
 ```
+
+## Notebooks
+
+Open them in Colab straight from this repo (no account of ours needed):
+
+- Version B training: https://colab.research.google.com/github/fariha-nirjana/reid-world-model/blob/main/notebooks/version_B_training.ipynb
+- Trained with names (comparison only): https://colab.research.google.com/github/fariha-nirjana/reid-world-model/blob/main/notebooks/names_comparison.ipynb
+- MEVID data preparation (ran on Kaggle): https://github.com/fariha-nirjana/reid-world-model/blob/main/notebooks/mevid_data_prep.ipynb
+
+Version A, all CCVID numbers and the demo run from the code in `mwm3/` and `demo/` (we ran them on a laptop).
 
 ## Running it
 
