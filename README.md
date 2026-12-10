@@ -17,15 +17,16 @@ for the camera. What is left is the body and the head, and that is the person's 
 2. **Remove the clothes and the background** (the directions learned from the fake outfit swaps).
 3. **Remove the camera** (for footage from many cameras).
 4. **Compare identity codes.** A smaller distance means more likely the same person.
+5. **Version B only: train the last 4 of the image reader's 24 blocks** with our own re-dressing task, still without names.
 
 **The ready-made image reader (not ours).** Something has to turn a picture into numbers first. For this we use
-DINOv3 (Meta, 2025), a public network that learned from pictures without labels. We never change it. On its
-own it is weak at this task: on MEVID its whole-picture description finds the right person first only 7% of
-the time. Our steps take that to 63%. Our steps also work with other readers (DINO, DINOv2, PASS).
+DINOv3 (Meta, 2025), a public network that learned from pictures without labels. Version A never changes it. On
+its own it is weak at this task: on MEVID its whole-picture description finds the right person first only 7.3% of
+the time. Our steps take that to 62.7%. Our steps also work with other readers (DINO, DINOv2, PASS).
 
 ## Results
 
-"First guess right" = out of all test people, how often the top match is the correct person.
+"First guess right" (rank-1) = out of all test searches, how often the top match is the correct person.
 
 | Dataset | Image reader alone | KHOJ, version A | KHOJ, version B |
 |---|---|---|---|
@@ -69,7 +70,7 @@ Open them in Colab straight from this repo (no account of ours needed):
 - Trained with names (comparison only): https://colab.research.google.com/github/fariha-nirjana/reid-world-model/blob/main/notebooks/names_comparison.ipynb
 - MEVID data preparation (ran on Kaggle): https://github.com/fariha-nirjana/reid-world-model/blob/main/notebooks/mevid_data_prep.ipynb
 
-Version A, all CCVID numbers and the demo run from the code in `mwm3/` and `demo/` (we ran them on a laptop).
+Version A (both datasets) and the demo run from the code in `mwm3/` and `demo/` (we ran them on a laptop).
 
 ## Running it
 
